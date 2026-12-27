@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e13">
+  <meta name="description" content="Velocímetro web: velocidad por GPS y revoluciones estimadas desde el micrófono, como el tablero de un coche.">
+  <title>Velocímetro GPS + RPM</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard" aria-label="Tablero del velocímetro">
+    <header class="topbar">
+      <div>
+        <h1>Velocímetro</h1>
+        <p class="subtitle">GPS + micrófono · muestra cada 1 s · media de las últimas 3</p>
+      </div>
+      <div class="statuses" aria-live="polite">
+        <span id="gpsStatus" class="pill off">GPS: parado</span>
+        <span id="micStatus" class="pill off">Micrófono: parado</span>
+      </div>
+    </header>
+
+    <section class="gauges">
+      <article class="gauge-card" aria-label="Velocidad">
+        <div class="gauge" id="speedGauge">
+          <svg viewBox="0 0 300 300" role="img" aria-label="Reloj de velocidad en kilómetros por hora">
+            <circle class="face" cx="150" cy="150" r="142"></circle>
+            <g class="ticks" data-ticks></g>
+            <g class="needle" data-needle><polygon points="146,150 154,150 151,42 149,42"></polygon></g>
+            <circle class="hub" cx="150" cy="150" r="14"></circle>
+          </svg>
+          <div class="readout">
+            <strong id="speedValue">0</strong>
+            <span>km/h</span>
+          </div>
+        </div>
+        <p class="detail" id="speedDetail">Sin muestras todavía</p>
+      </article>
+
+      <article class="gauge-card" aria-label="Revoluciones por minuto">
+        <div class="gauge" id="rpmGauge">
+          <svg viewBox="0 0 300 300" role="img" aria-label="Reloj de revoluciones por minuto">
+            <circle class="face" cx="150" cy="150" r="142"></circle>
+            <g class="ticks" data-ticks></g>
+            <g class="needle rpm" data-needle><polygon points="146,150 154,150 151,42 149,42"></polygon></g>
+            <circle class="hub" cx="150" cy="150" r="14"></circle>
+          </svg>
+          <div class="readout">
+            <strong id="rpmValue">0</strong>
+            <span>rpm</span>
+          </div>
+        </div>
+        <p class="detail" id="rpmDetail">Sin muestras todavía</p>
+      </article>
+    </section>
+
+    <section class="controls">
+      <button id="startBtn" class="primary" type="button">▶ Iniciar (pedir GPS y micrófono)</button>
+      <button id="stopBtn" type="button" disabled>■ Detener</button>
+      <button id="demoBtn" type="button">Modo demo sin sensores</button>
+      <label class="calibration">
+        Pulsos de sonido por vuelta
+        <select id="pulsesPerRev">
+          <option value="0.5">0,5</option>
+          <option value="1" selected>1</option>
+          <option value="2">2</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+    </section>
+
+    <p id="message" class="message" role="status" aria-live="polite">
+      Pulsa «Iniciar» y acepta los permisos de ubicación y micrófono. La página debe servirse por HTTPS (o en localhost) para que el navegador los conceda.
+    </p>
+
+    <section class="samples" aria-label="Últimas muestras">
+      <h2>Últimas muestras (media de 3)</h2>
+      <div class="sample-grid">
+        <div><h3>Velocidad km/h</h3><p id="speedSamples">—</p></div>
+        <div><h3>Frecuencia dominante Hz</h3><p id="freqSamples">—</p></div>
+      </div>
+      <p class="note">
+        Las rpm se estiman desde la frecuencia con más volumen del micrófono:
+        rpm = Hz × 60 ÷ pulsos por vuelta. Es una estimación acústica, no una lectura
+        del motor: el ruido ambiente, la música o un armónico pueden desplazarla.
+        Ajusta «pulsos por vuelta» si conoces el motor (en un 4 tiempos, las explosiones
+        por vuelta son cilindros ÷ 2).
+      </p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

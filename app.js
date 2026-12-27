@@ -1,0 +1,340 @@
+"use strict";
+
+/* Velocímetro: velocidad por GPS + rpm estimadas desde el micrófono.
+   Muestreo cada 1 segundo; el valor mostrado es la media de las últimas
+   3 muestras, tanto en velocidad como en frecuencia dominante. */
+
+const SAMPLE_MS = 1000;          // una muestra por segundo
+const WINDOW = 3;                // media de las últimas 3 muestras
+const SPEED_MAX_KMH = 200;       // fondo de escala del reloj de velocidad
+const RPM_MAX = 8000;            // fondo de escala del reloj de rpm
+const FREQ_MIN_HZ = 20;          // banda de búsqueda de la frecuencia dominante
+const FREQ_MAX_HZ = 600;
+const MIN_LEVEL_DB = -75;        // por debajo, se considera silencio
+
+/* ---------- Funciones puras (probables sin sensores) ---------- */
+
+function averageLast(values, windowSize = WINDOW) {
+  const slice = values.slice(-windowSize);
+  if (slice.length === 0) return 0;
+  return slice.reduce((sum, v) => sum + v, 0) / slice.length;
+}
+
+function pushSample(samples, value, windowSize = WINDOW) {
+  samples.push(value);
+  while (samples.length > windowSize) samples.shift();
+  return averageLast(samples, windowSize);
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* Velocidad en km/h entre dos posiciones GPS consecutivas. */
+function speedKmhFromPositions(prev, next) {
+  const dtSeconds = (next.timestamp - prev.timestamp) / 1000;
+  if (!(dtSeconds > 0)) return 0;
+  const meters = haversineMeters(prev.latitude, prev.longitude, next.latitude, next.longitude);
+  return (meters / dtSeconds) * 3.6;
+}
+
+/* Frecuencia con más volumen en el espectro (dB por bin), con
+   interpolación parabólica entre bins vecinos para afinar el pico. */
+function findPeakFrequency(freqDb, sampleRate, fftSize, minHz = FREQ_MIN_HZ, maxHz = FREQ_MAX_HZ) {
+  const binHz = sampleRate / fftSize;
+  const firstBin = Math.max(1, Math.ceil(minHz / binHz));
+  const lastBin = Math.min(freqDb.length - 2, Math.floor(maxHz / binHz));
+  let peakBin = -1;
+  let peakDb = -Infinity;
+  for (let i = firstBin; i <= lastBin; i += 1) {
+    if (freqDb[i] > peakDb) {
+      peakDb = freqDb[i];
+      peakBin = i;
+    }
+  }
+  if (peakBin < 0) return { frequencyHz: 0, levelDb: -Infinity };
+  const alpha = freqDb[peakBin - 1];
+  const beta = freqDb[peakBin];
+  const gamma = freqDb[peakBin + 1];
+  const denominator = alpha - 2 * beta + gamma;
+  const offset = denominator !== 0 ? 0.5 * (alpha - gamma) / denominator : 0;
+  return { frequencyHz: (peakBin + offset) * binHz, levelDb: peakDb };
+}
+
+function hzToRpm(frequencyHz, pulsesPerRev = 1) {
+  if (!(pulsesPerRev > 0)) return 0;
+  return (frequencyHz * 60) / pulsesPerRev;
+}
+
+/* Ángulo de la aguja: -120° (mínimo) a +120° (máximo), como un tablero. */
+function needleAngle(value, max) {
+  const ratio = Math.min(1, Math.max(0, value / max));
+  return -120 + ratio * 240;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    averageLast, pushSample, haversineMeters, speedKmhFromPositions,
+    findPeakFrequency, hzToRpm, needleAngle,
+  };
+}
+
+/* ---------- Interfaz (solo en el navegador) ---------- */
+
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    start: $("startBtn"), stop: $("stopBtn"), demo: $("demoBtn"),
+    pulses: $("pulsesPerRev"), message: $("message"),
+    gpsStatus: $("gpsStatus"), micStatus: $("micStatus"),
+    speedValue: $("speedValue"), rpmValue: $("rpmValue"),
+    speedDetail: $("speedDetail"), rpmDetail: $("rpmDetail"),
+    speedSamples: $("speedSamples"), freqSamples: $("freqSamples"),
+    speedNeedle: document.querySelector("#speedGauge [data-needle]"),
+    rpmNeedle: document.querySelector("#rpmGauge [data-needle]"),
+  };
+
+  function buildTicks(gaugeId, max, majorStep, minorStep, labelDivisor, redFrom) {
+    const group = document.querySelector(`#${gaugeId} [data-ticks]`);
+    const NS = "http://www.w3.org/2000/svg";
+    for (let v = 0; v <= max; v += minorStep) {
+      const major = v % majorStep === 0;
+      const angle = ((needleAngle(v, max) - 90) * Math.PI) / 180;
+      const rOuter = 132;
+      const rInner = major ? 112 : 122;
+      const line = document.createElementNS(NS, "line");
+      line.setAttribute("x1", 150 + rInner * Math.cos(angle));
+      line.setAttribute("y1", 150 + rInner * Math.sin(angle));
+      line.setAttribute("x2", 150 + rOuter * Math.cos(angle));
+      line.setAttribute("y2", 150 + rOuter * Math.sin(angle));
+      line.setAttribute("stroke-width", major ? 3 : 1.5);
+      if (!major) line.classList.add("minor");
+      if (redFrom !== null && v >= redFrom) line.classList.add("red");
+      group.appendChild(line);
+      if (major) {
+        const text = document.createElementNS(NS, "text");
+        const rText = 92;
+        text.setAttribute("x", 150 + rText * Math.cos(angle));
+        text.setAttribute("y", 150 + rText * Math.sin(angle));
+        if (redFrom !== null && v >= redFrom) text.classList.add("red");
+        text.textContent = String(v / labelDivisor);
+        group.appendChild(text);
+      }
+    }
+  }
+
+  buildTicks("speedGauge", SPEED_MAX_KMH, 20, 10, 1, null);
+  buildTicks("rpmGauge", RPM_MAX, 1000, 500, 1000, 6000);
+
+  const state = {
+    running: false,
+    demo: false,
+    timer: null,
+    watchId: null,
+    stream: null,
+    audioCtx: null,
+    analyser: null,
+    wakeLock: null,
+    latestPosition: null,   // última posición GPS recibida
+    sampledPosition: null,  // posición usada en la muestra anterior
+    speedSamples: [],
+    freqSamples: [],
+    demoTick: 0,
+  };
+
+  function setStatus(el, text, kind) {
+    el.textContent = text;
+    el.className = `pill ${kind}`;
+  }
+
+  function setMessage(text, isError = false) {
+    els.message.textContent = text;
+    els.message.classList.toggle("error", isError);
+  }
+
+  function render(speedKmh, rpm, freqHz) {
+    els.speedValue.textContent = String(Math.round(speedKmh));
+    els.rpmValue.textContent = String(Math.round(rpm / 10) * 10);
+    els.speedNeedle.style.transform = `rotate(${needleAngle(speedKmh, SPEED_MAX_KMH)}deg)`;
+    els.rpmNeedle.style.transform = `rotate(${needleAngle(rpm, RPM_MAX)}deg)`;
+    els.speedSamples.textContent = state.speedSamples.length
+      ? state.speedSamples.map((v) => v.toFixed(0)).join(" · ")
+      : "—";
+    els.freqSamples.textContent = state.freqSamples.length
+      ? state.freqSamples.map((v) => v.toFixed(1)).join(" · ")
+      : "—";
+    if (freqHz !== null) {
+      els.rpmDetail.textContent = `Frecuencia dominante (media): ${freqHz.toFixed(1)} Hz`;
+    }
+  }
+
+  /* Una muestra por segundo: velocidad GPS y frecuencia dominante. */
+  function takeSample() {
+    let speedKmh = null;
+
+    if (state.demo) {
+      state.demoTick += 1;
+      const t = state.demoTick;
+      speedKmh = Math.max(0, 55 + 45 * Math.sin(t / 6) + (Math.random() - 0.5) * 4);
+      const demoHz = 45 + 35 * (0.5 + 0.5 * Math.sin(t / 4)) + (Math.random() - 0.5) * 2;
+      const avgSpeed = pushSample(state.speedSamples, speedKmh);
+      const avgHz = pushSample(state.freqSamples, demoHz);
+      els.speedDetail.textContent = "Modo demo: datos simulados";
+      render(avgSpeed, hzToRpm(avgHz, Number(els.pulses.value)), avgHz);
+      return;
+    }
+
+    if (state.latestPosition) {
+      const pos = state.latestPosition;
+      if (typeof pos.speed === "number" && pos.speed >= 0) {
+        speedKmh = pos.speed * 3.6; // el GPS ya da m/s
+      } else if (state.sampledPosition) {
+        speedKmh = speedKmhFromPositions(state.sampledPosition, pos);
+      }
+      state.sampledPosition = pos;
+      els.speedDetail.textContent =
+        `Precisión GPS: ±${Math.round(pos.accuracy)} m` +
+        (pos.speed == null ? " · velocidad por distancia entre posiciones" : " · velocidad del GPS");
+    }
+
+    let avgHz = null;
+    if (state.analyser) {
+      const freqDb = new Float32Array(state.analyser.frequencyBinCount);
+      state.analyser.getFloatFrequencyData(freqDb);
+      const peak = findPeakFrequency(freqDb, state.audioCtx.sampleRate, state.analyser.fftSize);
+      const hz = peak.levelDb >= MIN_LEVEL_DB ? peak.frequencyHz : 0;
+      avgHz = pushSample(state.freqSamples, hz);
+      if (hz === 0) els.rpmDetail.textContent = "Silencio o volumen demasiado bajo";
+    }
+
+    const avgSpeed = speedKmh === null
+      ? averageLast(state.speedSamples)
+      : pushSample(state.speedSamples, speedKmh);
+    const rpm = avgHz === null ? 0 : hzToRpm(avgHz, Number(els.pulses.value));
+    render(avgSpeed, rpm, avgHz);
+  }
+
+  async function start() {
+    if (state.running) return;
+    if (!window.isSecureContext) {
+      setMessage("Esta página no está en un contexto seguro: sírvela por HTTPS (o ábrela en localhost) para poder pedir GPS y micrófono.", true);
+      return;
+    }
+    state.demo = false;
+    state.speedSamples = [];
+    state.freqSamples = [];
+    state.latestPosition = null;
+    state.sampledPosition = null;
+    els.start.disabled = true;
+    setMessage("Pidiendo permisos de ubicación y micrófono…");
+
+    let gpsOk = false;
+    let micOk = false;
+
+    if ("geolocation" in navigator) {
+      state.watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          gpsOk = true;
+          state.latestPosition = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            speed: position.coords.speed,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp,
+          };
+          setStatus(els.gpsStatus, "GPS: activo", "on");
+        },
+        (error) => {
+          setStatus(els.gpsStatus, "GPS: sin permiso", "error");
+          setMessage(`GPS no disponible (${error.message}). Revisa el permiso de ubicación del navegador.`, true);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    } else {
+      setStatus(els.gpsStatus, "GPS: no soportado", "error");
+    }
+
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = state.audioCtx.createMediaStreamSource(state.stream);
+      state.analyser = state.audioCtx.createAnalyser();
+      state.analyser.fftSize = 8192; // ~5,4 Hz por bin a 44,1 kHz
+      state.analyser.smoothingTimeConstant = 0.4;
+      source.connect(state.analyser);
+      micOk = true;
+      setStatus(els.micStatus, "Micrófono: activo", "on");
+    } catch (error) {
+      setStatus(els.micStatus, "Micrófono: sin permiso", "error");
+      setMessage(`Micrófono no disponible (${error.message}). Revisa el permiso del navegador.`, true);
+    }
+
+    state.running = true;
+    els.stop.disabled = false;
+    if ("wakeLock" in navigator) {
+      try { state.wakeLock = await navigator.wakeLock.request("screen"); } catch { /* opcional */ }
+    }
+    if (micOk) {
+      setMessage("En marcha: cada segundo se toma una muestra de GPS y de sonido y se muestra la media de las últimas 3. Acerca el móvil al motor para las rpm.");
+    }
+    takeSample();
+    state.timer = setInterval(takeSample, SAMPLE_MS);
+    void gpsOk;
+  }
+
+  function stop() {
+    state.running = false;
+    state.demo = false;
+    if (state.timer) clearInterval(state.timer);
+    state.timer = null;
+    if (state.watchId !== null) navigator.geolocation.clearWatch(state.watchId);
+    state.watchId = null;
+    if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
+    state.stream = null;
+    if (state.audioCtx) state.audioCtx.close();
+    state.audioCtx = null;
+    state.analyser = null;
+    if (state.wakeLock) state.wakeLock.release().catch(() => {});
+    state.wakeLock = null;
+    els.start.disabled = false;
+    els.stop.disabled = true;
+    setStatus(els.gpsStatus, "GPS: parado", "off");
+    setStatus(els.micStatus, "Micrófono: parado", "off");
+    setMessage("Detenido. Pulsa «Iniciar» para volver a pedir GPS y micrófono, o prueba el modo demo.");
+  }
+
+  function startDemo() {
+    stop();
+    state.demo = true;
+    state.running = true;
+    state.demoTick = 0;
+    state.speedSamples = [];
+    state.freqSamples = [];
+    els.start.disabled = true;
+    els.stop.disabled = false;
+    setStatus(els.gpsStatus, "GPS: demo", "on");
+    setStatus(els.micStatus, "Micrófono: demo", "on");
+    setMessage("Modo demo: velocidad y frecuencia simuladas, con la misma media de 3 muestras cada segundo.");
+    takeSample();
+    state.timer = setInterval(takeSample, SAMPLE_MS);
+  }
+
+  els.start.addEventListener("click", start);
+  els.stop.addEventListener("click", stop);
+  els.demo.addEventListener("click", startDemo);
+  els.pulses.addEventListener("change", () => {
+    const avgHz = averageLast(state.freqSamples);
+    render(averageLast(state.speedSamples), hzToRpm(avgHz, Number(els.pulses.value)), avgHz || null);
+  });
+
+  render(0, 0, null);
+}
