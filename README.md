@@ -11,6 +11,19 @@ que muestra, como el tablero de un coche:
 En ambos casos se toma **una muestra cada segundo** y el valor mostrado es la
 **media de las últimas 3 muestras**, para suavizar los saltos.
 
+## Versiones de visualización
+
+- **Analógica** (por defecto): dos relojes tipo tablero de coche, con aguja y
+  lectura numérica pequeña.
+- **Digital**: botón **«Versión digital»** — velocidad (km/h) y rpm en números
+  muy grandes, sin relojes. El botón pasa a llamarse «Versión analógica» para
+  volver.
+- **Espejo / HUD parabrisas**: botón **«🪞 Modo espejo (HUD parabrisas)»** —
+  invierte horizontalmente la pantalla (`transform: scaleX(-1)`) con fondo negro
+  y dígitos grandes y brillantes, para poner el móvil sobre el salpicadero de
+  noche y ver los números reflejados del derecho en el parabrisas. El mismo
+  botón («Salir del modo espejo») vuelve a la vista normal.
+
 ## Cómo probarla
 
 Los permisos de GPS y micrófono solo se conceden en **HTTPS** o en `localhost`.
@@ -74,7 +87,7 @@ esperado, cambia este valor.
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | Estructura del tablero (dos relojes, controles y muestras). |
+| `index.html` | Estructura del tablero (relojes, versión digital, HUD espejo, controles y muestras). |
 | `styles.css` | Estilos del tablero. |
 | `app.js` | Muestreo GPS/micrófono, medias, conversión a rpm y agujas. |
 | `tests/app.test.js` | Pruebas de la lógica sin sensores. |

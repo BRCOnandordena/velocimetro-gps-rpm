@@ -55,10 +55,25 @@
       </article>
     </section>
 
+    <section class="digital" id="digitalPanel" aria-label="Versión digital" hidden>
+      <div class="digital-card">
+        <span class="digital-label">Velocidad</span>
+        <strong id="digitalSpeed">0</strong>
+        <span class="digital-unit">km/h</span>
+      </div>
+      <div class="digital-card">
+        <span class="digital-label">Revoluciones</span>
+        <strong id="digitalRpm">0</strong>
+        <span class="digital-unit">rpm</span>
+      </div>
+    </section>
+
     <section class="controls">
       <button id="startBtn" class="primary" type="button">▶ Iniciar (pedir GPS y micrófono)</button>
       <button id="stopBtn" type="button" disabled>■ Detener</button>
       <button id="demoBtn" type="button">Modo demo sin sensores</button>
+      <button id="viewBtn" type="button" aria-pressed="false">Versión digital</button>
+      <button id="hudBtn" type="button" aria-pressed="false">🪞 Modo espejo (HUD parabrisas)</button>
       <label class="calibration">
         Pulsos de sonido por vuelta
         <select id="pulsesPerRev">
@@ -71,7 +86,7 @@
     </section>
 
     <p id="message" class="message" role="status" aria-live="polite">
-      Pulsa «Iniciar» y acepta los permisos de ubicación y micrófono. La página debe servirse por HTTPS (o en localhost) para que el navegador los conceda.
+      Pulsa «Iniciar» y acepta los permisos de ubicación y micrófono. Con «Versión digital» ves los números en grande; con «Modo espejo (HUD)» la pantalla se invierte para reflejarla en el parabrisas de noche, con el móvil sobre el salpicadero. La página debe servirse por HTTPS (o en localhost) para que el navegador conceda los permisos.
     </p>
 
     <section class="samples" aria-label="Últimas muestras">

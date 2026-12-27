@@ -97,6 +97,9 @@ if (typeof document !== "undefined") {
     speedValue: $("speedValue"), rpmValue: $("rpmValue"),
     speedDetail: $("speedDetail"), rpmDetail: $("rpmDetail"),
     speedSamples: $("speedSamples"), freqSamples: $("freqSamples"),
+    view: $("viewBtn"), hud: $("hudBtn"), digitalPanel: $("digitalPanel"),
+    digitalSpeed: $("digitalSpeed"), digitalRpm: $("digitalRpm"),
+    gauges: document.querySelector(".gauges"),
     speedNeedle: document.querySelector("#speedGauge [data-needle]"),
     rpmNeedle: document.querySelector("#rpmGauge [data-needle]"),
   };
@@ -162,6 +165,8 @@ if (typeof document !== "undefined") {
   function render(speedKmh, rpm, freqHz) {
     els.speedValue.textContent = String(Math.round(speedKmh));
     els.rpmValue.textContent = String(Math.round(rpm / 10) * 10);
+    els.digitalSpeed.textContent = els.speedValue.textContent;
+    els.digitalRpm.textContent = els.rpmValue.textContent;
     els.speedNeedle.style.transform = `rotate(${needleAngle(speedKmh, SPEED_MAX_KMH)}deg)`;
     els.rpmNeedle.style.transform = `rotate(${needleAngle(rpm, RPM_MAX)}deg)`;
     els.speedSamples.textContent = state.speedSamples.length
@@ -327,6 +332,23 @@ if (typeof document !== "undefined") {
     takeSample();
     state.timer = setInterval(takeSample, SAMPLE_MS);
   }
+
+  /* Versión digital: números grandes en vez de los relojes. */
+  els.view.addEventListener("click", () => {
+    const digital = els.digitalPanel.hidden;
+    els.digitalPanel.hidden = !digital;
+    els.gauges.style.display = digital ? "none" : "";
+    els.view.textContent = digital ? "Versión analógica" : "Versión digital";
+    els.view.setAttribute("aria-pressed", String(digital));
+  });
+
+  /* Modo espejo HUD: pantalla invertida para el parabrisas. */
+  els.hud.addEventListener("click", () => {
+    const hud = document.body.classList.toggle("hud");
+    if (hud) els.digitalPanel.hidden = false;
+    els.hud.textContent = hud ? "Salir del modo espejo" : "🪞 Modo espejo (HUD parabrisas)";
+    els.hud.setAttribute("aria-pressed", String(hud));
+  });
 
   els.start.addEventListener("click", start);
   els.stop.addEventListener("click", stop);
