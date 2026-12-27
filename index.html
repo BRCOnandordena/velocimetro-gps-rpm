@@ -6,18 +6,19 @@
   <meta name="theme-color" content="#0b0e13">
   <meta name="description" content="Velocímetro web: velocidad por GPS y revoluciones estimadas desde el micrófono, como el tablero de un coche.">
   <title>Velocímetro GPS + RPM</title>
-  <link rel="stylesheet" href="styles.css?v=20261227-2">
+  <link rel="stylesheet" href="styles.css?v=20261227-3">
 </head>
 <body>
   <main class="dashboard" aria-label="Tablero del velocímetro">
     <header class="topbar">
-      <div>
-        <h1>Velocímetro</h1>
-        <p class="subtitle">GPS + micrófono · muestra cada 1 s · media de las últimas 3</p>
-      </div>
+      <h1>Velocímetro</h1>
       <div class="statuses" aria-live="polite">
-        <span id="gpsStatus" class="pill off">GPS: parado</span>
-        <span id="micStatus" class="pill off">Micrófono: parado</span>
+        <span id="gpsStatus" class="pill off" role="img" aria-label="GPS: parado" title="GPS: parado">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+        </span>
+        <span id="micStatus" class="pill off" role="img" aria-label="Micrófono: parado" title="Micrófono: parado">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </span>
       </div>
     </header>
 
@@ -35,7 +36,6 @@
             <span>km/h</span>
           </div>
         </div>
-        <p class="detail" id="speedDetail">Sin muestras todavía</p>
       </article>
 
       <article class="gauge-card" aria-label="Revoluciones por minuto">
@@ -51,32 +51,43 @@
             <span>rpm</span>
           </div>
         </div>
-        <p class="detail" id="rpmDetail">Sin muestras todavía</p>
       </article>
     </section>
 
     <section class="digital" id="digitalPanel" aria-label="Versión digital" hidden>
       <div class="digital-card">
-        <span class="digital-label">Velocidad</span>
         <strong id="digitalSpeed">0</strong>
         <span class="digital-unit">km/h</span>
       </div>
       <div class="digital-card">
-        <span class="digital-label">Revoluciones</span>
         <strong id="digitalRpm">0</strong>
         <span class="digital-unit">rpm</span>
       </div>
     </section>
 
     <section class="controls">
-      <button id="startBtn" class="primary" type="button">▶ Iniciar (pedir GPS y micrófono)</button>
-      <button id="stopBtn" type="button" disabled>■ Detener</button>
-      <button id="demoBtn" type="button">Modo demo sin sensores</button>
-      <button id="viewBtn" type="button" aria-pressed="false">Versión digital</button>
-      <button id="hudBtn" type="button" aria-pressed="false">🪞 Modo espejo (HUD parabrisas)</button>
-      <label class="calibration">
-        Pulsos de sonido por vuelta
-        <select id="pulsesPerRev">
+      <button id="startBtn" class="primary icon-btn" type="button" aria-label="Iniciar (pedir GPS y micrófono)" title="Iniciar (pedir GPS y micrófono)">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+      </button>
+      <button id="stopBtn" class="icon-btn" type="button" disabled aria-label="Detener" title="Detener">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
+      <button id="demoBtn" class="icon-btn" type="button" aria-label="Modo demo sin sensores" title="Modo demo sin sensores">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M10 3v5.2L4.8 18a2 2 0 0 0 1.8 3h10.8a2 2 0 0 0 1.8-3L14 8.2V3"/><path d="M7.5 14h9"/></svg>
+      </button>
+      <button id="viewBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Versión digital" title="Versión digital">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="12" y="16.5" text-anchor="middle" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">123</text></svg>
+      </button>
+      <button id="hudBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Modo espejo (HUD parabrisas)" title="Modo espejo (HUD parabrisas)">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9 7 4.5 12 9 17z" fill="currentColor" stroke="none"/><path d="m15 7 4.5 5L15 17z" fill="currentColor" stroke="none" opacity=".45"/></svg>
+      </button>
+      <button id="fullscreenBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+      <label class="calibration" title="Pulsos de sonido por vuelta">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        <span class="sr-only">Pulsos de sonido por vuelta</span>
+        <select id="pulsesPerRev" aria-label="Pulsos de sonido por vuelta">
           <option value="0.5">0,5</option>
           <option value="1" selected>1</option>
           <option value="2">2</option>
@@ -85,25 +96,8 @@
       </label>
     </section>
 
-    <p id="message" class="message" role="status" aria-live="polite">
-      Pulsa «Iniciar» y acepta los permisos de ubicación y micrófono. Con «Versión digital» ves los números en grande; con «Modo espejo (HUD)» la pantalla se invierte para reflejarla en el parabrisas de noche, con el móvil sobre el salpicadero. La página debe servirse por HTTPS (o en localhost) para que el navegador conceda los permisos.
-    </p>
-
-    <section class="samples" aria-label="Últimas muestras">
-      <h2>Últimas muestras (media de 3)</h2>
-      <div class="sample-grid">
-        <div><h3>Velocidad km/h</h3><p id="speedSamples">—</p></div>
-        <div><h3>Frecuencia dominante Hz</h3><p id="freqSamples">—</p></div>
-      </div>
-      <p class="note">
-        Las rpm se estiman desde la frecuencia con más volumen del micrófono:
-        rpm = Hz × 60 ÷ pulsos por vuelta. Es una estimación acústica, no una lectura
-        del motor: el ruido ambiente, la música o un armónico pueden desplazarla.
-        Ajusta «pulsos por vuelta» si conoces el motor (en un 4 tiempos, las explosiones
-        por vuelta son cilindros ÷ 2).
-      </p>
-    </section>
+    <p id="message" class="message" role="alert" aria-live="polite" hidden></p>
   </main>
-  <script src="app.js?v=20261227-2"></script>
+  <script src="app.js?v=20261227-3"></script>
 </body>
 </html>

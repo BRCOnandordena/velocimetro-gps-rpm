@@ -15,14 +15,20 @@ En ambos casos se toma **una muestra cada segundo** y el valor mostrado es la
 
 - **Analógica** (por defecto): dos relojes tipo tablero de coche, con aguja y
   lectura numérica pequeña.
-- **Digital**: botón **«Versión digital»** — velocidad (km/h) y rpm en números
-  muy grandes, sin relojes. El botón pasa a llamarse «Versión analógica» para
-  volver.
-- **Espejo / HUD parabrisas**: botón **«🪞 Modo espejo (HUD parabrisas)»** —
+- **Digital**: botón con icono **«123»** — velocidad (km/h) y rpm en números
+  muy grandes, sin relojes. El botón pasa a mostrar un icono de reloj
+  (versión analógica) para volver.
+- **Espejo / HUD parabrisas**: botón con icono de **espejo** —
   invierte horizontalmente la pantalla (`transform: scaleX(-1)`) con fondo negro
   y dígitos grandes y brillantes, para poner el móvil sobre el salpicadero de
   noche y ver los números reflejados del derecho en el parabrisas. El mismo
-  botón («Salir del modo espejo») vuelve a la vista normal.
+  botón vuelve a la vista normal.
+
+La pantalla no lleva textos explicativos: todos los controles son botones con
+icono (▶ iniciar, ■ detener, matraz = demo, «123»/reloj = digital/analógica,
+espejo = HUD, esquinas = **pantalla completa**, que entra y sale con el mismo
+botón; deslizadores = calibración de pulsos por vuelta). Cada botón lleva
+`aria-label`/`title` con su nombre para accesibilidad.
 
 ## Cómo probarla
 
@@ -34,7 +40,7 @@ Los permisos de GPS y micrófono solo se conceden en **HTTPS** o en `localhost`.
    branch**, rama `main`, carpeta `/ (root)`, y **Save**.
 2. Al cabo de un minuto la app estará en
    `https://<usuario>.github.io/<repositorio>/`.
-3. Abre esa dirección en el móvil, pulsa **«Iniciar (pedir GPS y micrófono)»** y
+3. Abre esa dirección en el móvil, pulsa el botón **▶** y
    acepta ambos permisos.
 
 ### Opción B: en tu ordenador
@@ -45,11 +51,11 @@ cd <repositorio>
 python3 -m http.server 8000
 ```
 
-Abre `http://localhost:8000` en el navegador y pulsa «Iniciar».
+Abre `http://localhost:8000` en el navegador y pulsa el botón ▶.
 
 ### Sin sensores: modo demo
 
-El botón **«Modo demo sin sensores»** simula velocidad y frecuencia con el mismo
+El botón del **matraz** (demo) simula velocidad y frecuencia con el mismo
 muestreo de 1 s y la misma media de 3, para ver el tablero en movimiento sin dar
 ningún permiso.
 
@@ -73,7 +79,7 @@ ningún permiso.
 - Se hace la media de las últimas 3 frecuencias y se convierte:
   `rpm = Hz × 60 ÷ pulsos por vuelta`.
 
-El selector **«Pulsos de sonido por vuelta»** calibra la conversión: en un motor
+El selector junto al icono de **deslizadores** (pulsos de sonido por vuelta) calibra la conversión: en un motor
 de 4 tiempos las explosiones por vuelta son `cilindros ÷ 2` (p. ej. 2 en un
 4 cilindros), pero el micrófono puede captar la frecuencia fundamental de giro
 (1 pulso por vuelta) o un armónico. Si las rpm salen el doble o la mitad de lo

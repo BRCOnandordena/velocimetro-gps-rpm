@@ -36,17 +36,19 @@ body {
 }
 
 h1 { margin: 0; font-size: 1.8rem; letter-spacing: .02em; }
-.subtitle { margin: 4px 0 0; color: var(--muted); }
 
 .statuses { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: .85rem;
+  border-radius: 50%;
   background: var(--panel);
   color: var(--muted);
 }
+.pill svg { width: 22px; height: 22px; }
 .pill.on { color: #08130c; background: var(--ok); border-color: var(--ok); font-weight: 600; }
 .pill.error { color: #fff; background: #b3261e; border-color: #b3261e; }
 
@@ -89,10 +91,10 @@ h1 { margin: 0; font-size: 1.8rem; letter-spacing: .02em; }
 .readout strong { display: block; font-size: clamp(2.2rem, 8vw, 3.4rem); font-variant-numeric: tabular-nums; }
 .readout span { color: var(--muted); font-size: 1rem; letter-spacing: .12em; text-transform: uppercase; }
 
-.detail { text-align: center; color: var(--muted); margin: 6px 0 8px; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 
 .controls {
   display: flex;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
@@ -109,9 +111,26 @@ button, select {
   cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: #46536a; }
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border-radius: 16px;
+}
+.icon-btn svg { width: 30px; height: 30px; }
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #1a1200; font-weight: 700; }
 .calibration { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.calibration svg { width: 26px; height: 26px; }
 .calibration select { padding: 10px 12px; }
 
 .message {
@@ -123,19 +142,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   color: var(--muted);
 }
 .message.error { color: #ffb4ab; border-color: #7a2b26; }
+.message[hidden] { display: none; }
 
-.samples { margin-top: 22px; }
-.samples h2 { font-size: 1.05rem; margin: 0 0 10px; }
-.sample-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.sample-grid > div {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 12px 16px;
-}
-.sample-grid h3 { margin: 0 0 6px; font-size: .9rem; color: var(--muted); font-weight: 600; }
-.sample-grid p { margin: 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.note { color: var(--muted); line-height: 1.55; }
 
 /* ---------- Versión digital ---------- */
 .digital {
@@ -153,7 +161,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   text-align: center;
   box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
 }
-.digital-label { display: block; color: var(--muted); letter-spacing: .14em; text-transform: uppercase; font-size: .9rem; }
 .digital-card strong {
   display: block;
   font-size: clamp(4.5rem, 18vw, 8rem);
@@ -173,13 +180,13 @@ button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent);
    brillantes para que solo se reflejen los números. */
 body.hud { background: #000; }
 body.hud .dashboard { transform: scaleX(-1); max-width: none; padding: 12px; }
-body.hud .topbar, body.hud .gauges, body.hud .samples, body.hud .message,
+body.hud .topbar, body.hud .gauges, body.hud .message,
 body.hud .calibration, body.hud #startBtn, body.hud #stopBtn,
 body.hud #demoBtn, body.hud #viewBtn { display: none; }
 body.hud .digital { display: grid; margin-top: 4vh; }
 body.hud .digital-card { background: #000; border: none; box-shadow: none; padding: 8px; }
 body.hud .digital-card strong { font-size: clamp(6rem, 26vw, 13rem); color: #7CFC00; text-shadow: 0 0 24px rgba(124, 252, 0, .8); }
 body.hud .digital-card:last-child strong { color: #00e5ff; text-shadow: 0 0 24px rgba(0, 229, 255, .8); }
-body.hud .digital-label, body.hud .digital-unit { color: #7CFC00; }
+body.hud .digital-unit { color: #7CFC00; }
 body.hud .controls { justify-content: center; margin-top: 2vh; }
-body.hud #hudBtn { background: #000; color: #7CFC00; border-color: #2a4d00; }
+body.hud #hudBtn, body.hud #fullscreenBtn { background: #000; color: #7CFC00; border-color: #2a4d00; }

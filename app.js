@@ -95,9 +95,8 @@ if (typeof document !== "undefined") {
     pulses: $("pulsesPerRev"), message: $("message"),
     gpsStatus: $("gpsStatus"), micStatus: $("micStatus"),
     speedValue: $("speedValue"), rpmValue: $("rpmValue"),
-    speedDetail: $("speedDetail"), rpmDetail: $("rpmDetail"),
-    speedSamples: $("speedSamples"), freqSamples: $("freqSamples"),
-    view: $("viewBtn"), hud: $("hudBtn"), digitalPanel: $("digitalPanel"),
+    view: $("viewBtn"), hud: $("hudBtn"), fullscreen: $("fullscreenBtn"),
+    digitalPanel: $("digitalPanel"),
     digitalSpeed: $("digitalSpeed"), digitalRpm: $("digitalRpm"),
     gauges: document.querySelector(".gauges"),
     speedNeedle: document.querySelector("#speedGauge [data-needle]"),
@@ -152,14 +151,18 @@ if (typeof document !== "undefined") {
     demoTick: 0,
   };
 
+  /* Los estados son iconos: el texto va en title/aria-label. */
   function setStatus(el, text, kind) {
-    el.textContent = text;
     el.className = `pill ${kind}`;
+    el.title = text;
+    el.setAttribute("aria-label", text);
   }
 
+  /* Sin textos explicativos en pantalla: el mensaje solo aparece si hay error. */
   function setMessage(text, isError = false) {
-    els.message.textContent = text;
+    els.message.textContent = isError ? text : "";
     els.message.classList.toggle("error", isError);
+    els.message.hidden = !isError;
   }
 
   function render(speedKmh, rpm, freqHz) {
@@ -169,15 +172,7 @@ if (typeof document !== "undefined") {
     els.digitalRpm.textContent = els.rpmValue.textContent;
     els.speedNeedle.style.transform = `rotate(${needleAngle(speedKmh, SPEED_MAX_KMH)}deg)`;
     els.rpmNeedle.style.transform = `rotate(${needleAngle(rpm, RPM_MAX)}deg)`;
-    els.speedSamples.textContent = state.speedSamples.length
-      ? state.speedSamples.map((v) => v.toFixed(0)).join(" · ")
-      : "—";
-    els.freqSamples.textContent = state.freqSamples.length
-      ? state.freqSamples.map((v) => v.toFixed(1)).join(" · ")
-      : "—";
-    if (freqHz !== null) {
-      els.rpmDetail.textContent = `Frecuencia dominante (media): ${freqHz.toFixed(1)} Hz`;
-    }
+    void freqHz;
   }
 
   /* Una muestra por segundo: velocidad GPS y frecuencia dominante. */
@@ -191,7 +186,6 @@ if (typeof document !== "undefined") {
       const demoHz = 45 + 35 * (0.5 + 0.5 * Math.sin(t / 4)) + (Math.random() - 0.5) * 2;
       const avgSpeed = pushSample(state.speedSamples, speedKmh);
       const avgHz = pushSample(state.freqSamples, demoHz);
-      els.speedDetail.textContent = "Modo demo: datos simulados";
       render(avgSpeed, hzToRpm(avgHz, Number(els.pulses.value)), avgHz);
       return;
     }
@@ -204,9 +198,6 @@ if (typeof document !== "undefined") {
         speedKmh = speedKmhFromPositions(state.sampledPosition, pos);
       }
       state.sampledPosition = pos;
-      els.speedDetail.textContent =
-        `Precisión GPS: ±${Math.round(pos.accuracy)} m` +
-        (pos.speed == null ? " · velocidad por distancia entre posiciones" : " · velocidad del GPS");
     }
 
     let avgHz = null;
@@ -216,7 +207,6 @@ if (typeof document !== "undefined") {
       const peak = findPeakFrequency(freqDb, state.audioCtx.sampleRate, state.analyser.fftSize);
       const hz = peak.levelDb >= MIN_LEVEL_DB ? peak.frequencyHz : 0;
       avgHz = pushSample(state.freqSamples, hz);
-      if (hz === 0) els.rpmDetail.textContent = "Silencio o volumen demasiado bajo";
     }
 
     const avgSpeed = speedKmh === null
@@ -333,12 +323,23 @@ if (typeof document !== "undefined") {
     state.timer = setInterval(takeSample, SAMPLE_MS);
   }
 
+  const ICON_DIGITAL = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="12" y="16.5" text-anchor="middle" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">123</text></svg>';
+  const ICON_ANALOG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15 16.5 9.5"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>';
+  const ICON_EXPAND = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_COMPRESS = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+  function setButtonLabel(btn, label) {
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+  }
+
   /* Versión digital: números grandes en vez de los relojes. */
   els.view.addEventListener("click", () => {
     const digital = els.digitalPanel.hidden;
     els.digitalPanel.hidden = !digital;
     els.gauges.style.display = digital ? "none" : "";
-    els.view.textContent = digital ? "Versión analógica" : "Versión digital";
+    els.view.innerHTML = digital ? ICON_ANALOG : ICON_DIGITAL;
+    setButtonLabel(els.view, digital ? "Versión analógica" : "Versión digital");
     els.view.setAttribute("aria-pressed", String(digital));
     document.body.classList.toggle("digital-view", digital);
     if (digital) els.digitalPanel.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -348,10 +349,33 @@ if (typeof document !== "undefined") {
   els.hud.addEventListener("click", () => {
     const hud = document.body.classList.toggle("hud");
     if (hud) els.digitalPanel.hidden = false;
-    els.hud.textContent = hud ? "Salir del modo espejo" : "🪞 Modo espejo (HUD parabrisas)";
+    setButtonLabel(els.hud, hud ? "Salir del modo espejo" : "Modo espejo (HUD parabrisas)");
     els.hud.setAttribute("aria-pressed", String(hud));
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
+
+  /* Pantalla completa: el mismo botón entra y sale. */
+  function syncFullscreenBtn() {
+    const active = Boolean(document.fullscreenElement);
+    els.fullscreen.innerHTML = active ? ICON_COMPRESS : ICON_EXPAND;
+    setButtonLabel(els.fullscreen, active ? "Salir de pantalla completa" : "Pantalla completa");
+    els.fullscreen.setAttribute("aria-pressed", String(active));
+  }
+  els.fullscreen.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        setMessage("Este navegador no permite pantalla completa.", true);
+      }
+    } catch {
+      setMessage("No se pudo activar la pantalla completa.", true);
+    }
+    syncFullscreenBtn();
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenBtn);
 
   els.start.addEventListener("click", start);
   els.stop.addEventListener("click", stop);
