@@ -340,6 +340,8 @@ if (typeof document !== "undefined") {
     els.gauges.style.display = digital ? "none" : "";
     els.view.textContent = digital ? "Versión analógica" : "Versión digital";
     els.view.setAttribute("aria-pressed", String(digital));
+    document.body.classList.toggle("digital-view", digital);
+    if (digital) els.digitalPanel.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   /* Modo espejo HUD: pantalla invertida para el parabrisas. */
@@ -348,6 +350,7 @@ if (typeof document !== "undefined") {
     if (hud) els.digitalPanel.hidden = false;
     els.hud.textContent = hud ? "Salir del modo espejo" : "🪞 Modo espejo (HUD parabrisas)";
     els.hud.setAttribute("aria-pressed", String(hud));
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   els.start.addEventListener("click", start);
