@@ -8,8 +8,8 @@ const SAMPLE_MS = 1000;          // una muestra por segundo
 const WINDOW = 3;                // media de las últimas 3 muestras
 const SPEED_MAX_KMH = 200;       // fondo de escala del reloj de velocidad
 const RPM_MAX = 8000;            // fondo de escala del reloj de rpm
-const FREQ_MIN_HZ = 20;          // banda de búsqueda de la frecuencia dominante
-const FREQ_MAX_HZ = 600;
+const FREQ_MIN_HZ = 500;         // filtro de sonido: solo se coge entre 500 y 7000 Hz
+const FREQ_MAX_HZ = 7000;
 const MIN_LEVEL_DB = -75;        // por debajo, se considera silencio
 
 /* ---------- Funciones puras (probables sin sensores) ---------- */
@@ -262,10 +262,22 @@ if (typeof document !== "undefined") {
       });
       state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const source = state.audioCtx.createMediaStreamSource(state.stream);
+      // Filtro paso banda 500-7000 Hz: fuera de esa banda el sonido no llega
+      // al analizador (ni graves por debajo de 500 ni agudos por encima de 7000).
+      const highpass = state.audioCtx.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.value = FREQ_MIN_HZ;
+      highpass.Q.value = Math.SQRT1_2;
+      const lowpass = state.audioCtx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = FREQ_MAX_HZ;
+      lowpass.Q.value = Math.SQRT1_2;
       state.analyser = state.audioCtx.createAnalyser();
       state.analyser.fftSize = 8192; // ~5,4 Hz por bin a 44,1 kHz
       state.analyser.smoothingTimeConstant = 0.4;
-      source.connect(state.analyser);
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(state.analyser);
       micOk = true;
       setStatus(els.micStatus, "Micrófono: activo", "on");
     } catch (error) {

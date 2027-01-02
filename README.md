@@ -73,8 +73,10 @@ ningún permiso.
 
 - `getUserMedia` abre el micrófono sin cancelación de eco, supresión de ruido ni
   ganancia automática, para no deformar el sonido del motor.
+- El sonido pasa antes por un filtro paso banda de 500 a 7000 Hz (paso alto a
+  500 Hz y paso bajo a 7000 Hz): fuera de esa banda no llega al analizador.
 - Un `AnalyserNode` (FFT de 8192) da el espectro; cada segundo se busca el bin con
-  más volumen entre 20 y 600 Hz, con interpolación parabólica entre bins vecinos.
+  más volumen entre 500 y 7000 Hz, con interpolación parabólica entre bins vecinos.
   Por debajo de −75 dB se considera silencio y la muestra vale 0 Hz.
 - Se hace la media de las últimas 3 frecuencias y se convierte:
   `rpm = Hz × 60 ÷ pulsos por vuelta`.
