@@ -7,6 +7,11 @@ que muestra, como el tablero de un coche:
 - **Revoluciones por minuto (rpm)** estimadas desde el micrófono: cada segundo se
   analiza el espectro del sonido, se toma la frecuencia con más volumen y se
   convierte a rpm.
+- **Nivel todoterreno** (opcional, botón con icono de nivel): inclinación del
+  vehículo desde el sensor de orientación, burbuja con anillos de 10/20/30° y
+  grados de balanceo (↔) y cabeceo (↕). Doble toque o doble clic sobre el
+  nivel pone a cero la posición actual, se monte el móvil como se monte; el
+  cero se guarda en el navegador. También aparece en modo espejo HUD.
 
 En ambos casos se toma **una muestra cada segundo** y el valor mostrado es la
 **media de las últimas 3 muestras**, para suavizar los saltos.
@@ -26,7 +31,7 @@ En ambos casos se toma **una muestra cada segundo** y el valor mostrado es la
 
 La pantalla no lleva textos explicativos: todos los controles son botones con
 icono (▶ iniciar, ■ detener, matraz = demo, «123»/reloj = digital/analógica,
-espejo = HUD, esquinas = **pantalla completa**, que entra y sale con el mismo
+espejo = HUD, nivel = **inclinación todoterreno**, esquinas = **pantalla completa**, que entra y sale con el mismo
 botón; deslizadores = calibración de pulsos por vuelta). Cada botón lleva
 `aria-label`/`title` con su nombre para accesibilidad.
 

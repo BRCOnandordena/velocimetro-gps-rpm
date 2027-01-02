@@ -79,10 +79,41 @@ function needleAngle(value, max) {
   return -120 + ratio * 240;
 }
 
+/* Inclinación desde DeviceOrientation: beta (cabeceo) y gamma (balanceo),
+   girados según la orientación de la pantalla para que ↔ sea siempre el
+   balanceo lateral del vehículo y ↕ el cabeceo, se monte como se monte. */
+function tiltFromOrientation(beta, gamma, screenAngle = 0) {
+  const rad = ((screenAngle || 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    roll: gamma * cos + beta * sin,
+    pitch: -gamma * sin + beta * cos,
+  };
+}
+
+/* Resta el cero calibrado (doble toque): a partir de ahí, 0° es la
+   posición en la que estaba el móvil al calibrar. */
+function applyTiltZero(tilt, zero) {
+  return { roll: tilt.roll - zero.roll, pitch: tilt.pitch - zero.pitch };
+}
+
+/* Desplazamiento de la burbuja en % del radio: fondo de escala 35°,
+   la burbuja va hacia el lado alto, como en un nivel de burbuja. */
+const LEVEL_MAX_DEG = 35;
+function bubbleOffset(tilt, maxDeg = LEVEL_MAX_DEG) {
+  const clamp = (v) => Math.min(1, Math.max(-1, v));
+  return {
+    x: clamp(-tilt.roll / maxDeg),
+    y: clamp(tilt.pitch / maxDeg),
+  };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     averageLast, pushSample, haversineMeters, speedKmhFromPositions,
     findPeakFrequency, hzToRpm, needleAngle,
+    tiltFromOrientation, applyTiltZero, bubbleOffset,
   };
 }
 
@@ -96,6 +127,9 @@ if (typeof document !== "undefined") {
     gpsStatus: $("gpsStatus"), micStatus: $("micStatus"),
     speedValue: $("speedValue"), rpmValue: $("rpmValue"),
     view: $("viewBtn"), hud: $("hudBtn"), fullscreen: $("fullscreenBtn"),
+    level: $("levelBtn"), levelPanel: $("levelPanel"),
+    levelBubble: $("levelBubble"),
+    rollValue: $("rollValue"), pitchValue: $("pitchValue"),
     digitalPanel: $("digitalPanel"),
     digitalSpeed: $("digitalSpeed"), digitalRpm: $("digitalRpm"),
     gauges: document.querySelector(".gauges"),
@@ -149,7 +183,16 @@ if (typeof document !== "undefined") {
     speedSamples: [],
     freqSamples: [],
     demoTick: 0,
+    levelOn: false,
+    tiltRaw: null,      // última inclinación sin calibrar
+    tiltZero: { roll: 0, pitch: 0 },
   };
+  try {
+    const savedZero = JSON.parse(localStorage.getItem("nivel-cero") || "null");
+    if (savedZero && isFinite(savedZero.roll) && isFinite(savedZero.pitch)) {
+      state.tiltZero = savedZero;
+    }
+  } catch { /* sin almacenamiento: el cero dura la sesión */ }
 
   /* Los estados son iconos: el texto va en title/aria-label. */
   function setStatus(el, text, kind) {
@@ -187,6 +230,12 @@ if (typeof document !== "undefined") {
       const avgSpeed = pushSample(state.speedSamples, speedKmh);
       const avgHz = pushSample(state.freqSamples, demoHz);
       render(avgSpeed, hzToRpm(avgHz, Number(els.pulses.value)), avgHz);
+      if (state.levelOn && !state.tiltRaw) {
+        renderTilt({
+          roll: 14 * Math.sin(t / 5),
+          pitch: 10 * Math.sin(t / 7 + 1),
+        });
+      }
       return;
     }
 
@@ -334,6 +383,72 @@ if (typeof document !== "undefined") {
     takeSample();
     state.timer = setInterval(takeSample, SAMPLE_MS);
   }
+
+  /* ---------- Nivel todoterreno ---------- */
+  function renderTilt(tilt) {
+    const offset = bubbleOffset(tilt);
+    // La burbuja se mueve sobre el radio útil del dial (con su propio
+    // tamaño descontado para que no se salga del círculo).
+    const travel = 42.5;
+    els.levelBubble.style.transform =
+      `translate(calc(-50% + ${offset.x * travel}cqw), calc(-50% + ${offset.y * travel}cqw))`;
+    els.rollValue.textContent = `${Math.round(tilt.roll)}°`;
+    els.pitchValue.textContent = `${Math.round(tilt.pitch)}°`;
+  }
+
+  function onOrientation(event) {
+    if (event.beta === null || event.gamma === null) return;
+    const angle = (window.screen.orientation && window.screen.orientation.angle) || 0;
+    state.tiltRaw = tiltFromOrientation(event.beta, event.gamma, angle);
+    if (state.levelOn) renderTilt(applyTiltZero(state.tiltRaw, state.tiltZero));
+  }
+
+  /* Doble toque o doble clic sobre el nivel: la posición actual pasa a
+     ser el cero, monte el móvil como se monte. */
+  function zeroLevel() {
+    if (!state.tiltRaw) return;
+    state.tiltZero = { ...state.tiltRaw };
+    try { localStorage.setItem("nivel-cero", JSON.stringify(state.tiltZero)); } catch { /* opcional */ }
+    renderTilt({ roll: 0, pitch: 0 });
+  }
+
+  let lastTapAt = 0;
+  els.levelPanel.addEventListener("dblclick", zeroLevel);
+  els.levelPanel.addEventListener("touchend", (event) => {
+    const now = Date.now();
+    if (now - lastTapAt < 350) {
+      event.preventDefault();
+      zeroLevel();
+      lastTapAt = 0;
+    } else {
+      lastTapAt = now;
+    }
+  });
+
+  els.level.addEventListener("click", async () => {
+    state.levelOn = !state.levelOn;
+    els.levelPanel.hidden = !state.levelOn;
+    els.level.setAttribute("aria-pressed", String(state.levelOn));
+    setButtonLabel(els.level, state.levelOn ? "Ocultar nivel todoterreno" : "Nivel todoterreno (inclinación)");
+    if (!state.levelOn) return;
+    // iOS pide permiso explícito para el sensor de orientación.
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") {
+      try {
+        const permission = await DeviceOrientationEvent.requestPermission();
+        if (permission !== "granted") {
+          setMessage("Sin permiso del sensor de orientación: el nivel no puede medir la inclinación.", true);
+          return;
+        }
+      } catch {
+        setMessage("No se pudo pedir permiso del sensor de orientación.", true);
+        return;
+      }
+    }
+    window.addEventListener("deviceorientation", onOrientation);
+    if (state.tiltRaw) renderTilt(applyTiltZero(state.tiltRaw, state.tiltZero));
+    els.levelPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
 
   const ICON_DIGITAL = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="12" y="16.5" text-anchor="middle" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">123</text></svg>';
   const ICON_ANALOG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15 16.5 9.5"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>';
